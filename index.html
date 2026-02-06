@@ -1,0 +1,325 @@
+
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Sign AI - SIBI VOICE ULTIMATE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #020617; overflow-x: hidden; }
+        .video-container { position: relative; transform: scaleX(-1); }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .glass-panel { background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .scanning-line { height: 2px; background: linear-gradient(90deg, transparent, #3b82f6, transparent); animation: scan 2s linear infinite; }
+        @keyframes scan { 0% { top: 0% } 100% { top: 100% } }
+        .speak-btn { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .speak-btn:active { transform: scale(0.95); }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen p-4 flex flex-col items-center">
+
+    <div class="w-full max-w-6xl space-y-6">
+        <header class="flex justify-between items-end border-b border-white/10 pb-4">
+            <div>
+                <h1 class="text-4xl font-black tracking-tighter italic"><span class="text-blue-500">SIBI</span> <span class="text-white">VOICE ULTIMATE</span></h1>
+                <p class="text-slate-500 text-[10px] font-bold tracking-[0.4em] uppercase">Audio-Visual Detection v6.0</p>
+            </div>
+            <div id="fps" class="text-emerald-500 font-mono text-xs font-bold">0 FPS</div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 italic">
+            <div class="lg:col-span-8 space-y-4">
+                <div class="relative glass-panel rounded-[2rem] overflow-hidden shadow-2xl aspect-video border-2 border-white/5">
+                    <div id="loading-overlay" class="absolute inset-0 z-30 bg-slate-950 flex flex-col items-center justify-center">
+                        <div class="w-12 h-12 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                        <p class="mt-4 text-[10px] font-bold text-slate-500 tracking-[0.2em]">MENGALIBRASI SENSOR & AUDIO...</p>
+                    </div>
+                    
+                    <div class="video-container w-full h-full">
+                        <video id="input_video" class="hidden"></video>
+                        <canvas id="output_canvas"></canvas>
+                        <div class="absolute inset-0 pointer-events-none opacity-20">
+                            <div class="scanning-line absolute w-full z-10"></div>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-8 right-8 z-20">
+                        <div class="bg-blue-600 text-white w-32 h-32 rounded-3xl flex flex-col items-center justify-center shadow-[0_0_50px_rgba(37,99,235,0.4)] border-b-8 border-blue-800 active:scale-95 transition-transform">
+                            <span class="text-[10px] font-black opacity-50 mb-1">SIBI</span>
+                            <span id="detected-letter" class="text-7xl font-black">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel rounded-3xl p-6">
+                    <div class="flex justify-between items-center mb-4 text-[10px] font-bold tracking-widest text-slate-500 uppercase">
+                        <span>Output Kalimat</span>
+                        <div class="flex gap-4">
+                            <button id="speak-sentence-btn" class="speak-btn text-emerald-400 hover:text-emerald-300 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 256 256"><path d="M160,32V224a8,8,0,0,1-12.91,6.31L77.25,176H32a16,16,0,0,1-16-16V96A16,16,0,0,1,32,80H77.25l69.84-54.31A8,8,0,0,1,160,32Zm32,64a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V104A8,8,0,0,0,192,96Zm32-16a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V88A8,8,0,0,0,224,80Z"></path></svg>
+                                Sebutkan Kalimat
+                            </button>
+                            <button id="clear-btn" class="text-red-400 hover:text-red-300 transition-colors">Hapus Semua</button>
+                        </div>
+                    </div>
+                    <div id="text-output" class="text-5xl font-black min-h-[100px] text-white break-all bg-black/40 p-8 rounded-2xl border border-white/5 font-mono">_</div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-4 space-y-4">
+                <div class="glass-panel rounded-[2rem] p-6 space-y-6">
+                    <div>
+                        <h3 class="text-xs font-black text-blue-400 uppercase mb-4 tracking-widest">Status Audio</h3>
+                        <div id="audio-status" class="text-[10px] text-slate-500 font-bold uppercase py-2 px-3 bg-white/5 rounded-lg flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                            Ready to Speak
+                        </div>
+                    </div>
+                    
+                    <div class="pt-4 border-t border-white/10">
+                        <div class="flex justify-between text-[10px] font-black text-slate-500 mb-2 uppercase tracking-tighter">
+                            <span>Kestabilan Sinyal</span>
+                            <span id="conf-text">0%</span>
+                        </div>
+                        <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                            <div id="confidence-bar" class="h-full bg-blue-500 transition-all duration-150 w-0"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const letterDisplay = document.getElementById('detected-letter');
+        const textOutput = document.getElementById('text-output');
+        const clearBtn = document.getElementById('clear-btn');
+        const speakSentenceBtn = document.getElementById('speak-sentence-btn');
+        const confidenceBar = document.getElementById('confidence-bar');
+        const confText = document.getElementById('conf-text');
+        const fpsDisplay = document.getElementById('fps');
+        const audioStatus = document.getElementById('audio-status');
+
+        let fullText = "";
+        let currentMatch = "";
+        let matchCounter = 0;
+        let lastTime = performance.now();
+        const apiKey = ""; // Otomatis
+
+        async function speakText(text) {
+            if (!text || text === " " || text === "-") return;
+            
+            audioStatus.innerHTML = `<div class="w-2 h-2 rounded-full bg-blue-500 animate-bounce"></div> Menyebutkan: ${text}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: `Sebutkan dengan jelas huruf atau kata berikut: ${text}` }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Kore" }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            let retries = 5;
+            let delay = 1000;
+
+            while (retries > 0) {
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error('API Error');
+
+                    const result = await response.json();
+                    const audioBase64 = result.candidates[0].content.parts[0].inlineData.data;
+                    const sampleRate = parseInt(result.candidates[0].content.parts[0].inlineData.mimeType.match(/rate=(\d+)/)?.[1] || 24000);
+                    
+                    playPCM(audioBase64, sampleRate);
+                    break;
+                } catch (error) {
+                    retries--;
+                    if (retries === 0) {
+                        audioStatus.innerHTML = `<div class="w-2 h-2 rounded-full bg-red-500"></div> Gagal Audio`;
+                    }
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function playPCM(base64Data, sampleRate) {
+            const binaryString = atob(base64Data);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
+            
+            const wavHeader = createWavHeader(len, sampleRate);
+            const wavBlob = new Blob([wavHeader, bytes], { type: 'audio/wav' });
+            const audio = new Audio(URL.createObjectURL(wavBlob));
+            audio.play();
+            audio.onended = () => {
+                audioStatus.innerHTML = `<div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div> Ready to Speak`;
+            };
+        }
+
+        function createWavHeader(dataLength, sampleRate) {
+            const header = new ArrayBuffer(44);
+            const view = new DataView(header);
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
+            };
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataLength, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataLength, true);
+            return header;
+        }
+
+        const getDist = (p1, p2) => Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+
+        function onResults(results) {
+            document.getElementById('loading-overlay').classList.add('hidden');
+            const now = performance.now();
+            fpsDisplay.innerText = `${Math.round(1000 / (now - lastTime))} FPS`;
+            lastTime = now;
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#3b82f6', lineWidth: 4});
+                drawLandmarks(canvasCtx, landmarks, {color: '#ffffff', lineWidth: 1, radius: 2});
+
+                const letter = classifySIBI(landmarks);
+                updateDetection(letter);
+            } else {
+                updateDetection("-");
+            }
+            canvasCtx.restore();
+        }
+
+        function updateDetection(letter) {
+            letterDisplay.innerText = letter;
+            if (letter !== "-" && letter !== "...") {
+                if (letter === currentMatch) {
+                    matchCounter++;
+                    const progress = (matchCounter / 15) * 100;
+                    confidenceBar.style.width = `${progress}%`;
+                    confText.innerText = `${Math.round(progress)}%`;
+                    if (matchCounter === 15) {
+                        const char = (letter === "SPACE" ? " " : letter);
+                        fullText += char;
+                        textOutput.innerText = fullText + "_";
+                        speakText(char === " " ? "Spasi" : char);
+                        matchCounter = 0;
+                    }
+                } else {
+                    currentMatch = letter;
+                    matchCounter = 0;
+                }
+            } else {
+                confidenceBar.style.width = `0%`;
+                confText.innerText = `0%`;
+            }
+        }
+
+        function classifySIBI(lm) {
+            const up = (tip, pip) => lm[tip].y < lm[pip].y;
+            const thumbTip = lm[4];
+            const iUp = up(8, 6), mUp = up(12, 10), rUp = up(16, 14), pUp = up(20, 18);
+            const palmSize = getDist(lm[0], lm[5]);
+
+            if (iUp && mUp && rUp && pUp) return (getDist(thumbTip, lm[5]) > palmSize * 0.6) ? "SPACE" : "B";
+            if (iUp && !mUp && !rUp && !pUp) {
+                if (getDist(thumbTip, lm[5]) > palmSize * 0.8) return "L";
+                return "D";
+            }
+            if (pUp && !iUp && !mUp && !rUp) {
+                if (getDist(thumbTip, lm[2]) > palmSize * 0.5) return "Y";
+                return "I";
+            }
+            if (iUp && mUp && !rUp && !pUp) {
+                if (getDist(lm[8], lm[12]) < palmSize * 0.15) return "R";
+                if (getDist(thumbTip, lm[10]) < palmSize * 0.25) return "K";
+                return (getDist(lm[8], lm[12]) > palmSize * 0.4) ? "V" : "U";
+            }
+            if (iUp && mUp && rUp && !pUp) return "W";
+            if (getDist(thumbTip, lm[8]) < palmSize * 0.15 && mUp && rUp && pUp) return "F";
+
+            const isPointingSide = Math.abs(lm[8].x - lm[5].x) > palmSize * 0.8;
+            if (isPointingSide && !iUp) return (Math.abs(lm[12].x - lm[9].x) > palmSize * 0.7) ? "H" : "G";
+            if (lm[8].y > lm[5].y + palmSize * 0.4) return (lm[12].y > lm[9].y + palmSize * 0.4) ? "P" : "Q";
+
+            if (lm[8].y > lm[7].y && lm[7].y < lm[6].y && !mUp && !rUp && !pUp) return "X";
+            if (getDist(thumbTip, lm[8]) > palmSize * 0.5 && getDist(thumbTip, lm[8]) < palmSize * 1.2 && !iUp && !mUp) return "C";
+            if (getDist(thumbTip, lm[8]) < palmSize * 0.2 && !mUp && !rUp) return "O";
+
+            const clenched = getDist(lm[8], lm[5]) < palmSize * 0.4;
+            if (clenched) {
+                if (thumbTip.y > lm[8].y && getDist(thumbTip, lm[8]) < palmSize * 0.3) return "E";
+                if (thumbTip.y < lm[5].y && Math.abs(thumbTip.x - lm[5].x) > palmSize * 0.3) return "A";
+                if (getDist(thumbTip, lm[10]) < palmSize * 0.3) return "S";
+
+                const tx = thumbTip.x;
+                const mcp = [lm[5].x, lm[9].x, lm[13].x, lm[17].x];
+                const isRight = mcp[0] < mcp[3];
+                if (isRight) {
+                    if (tx > mcp[2]) return "M";
+                    if (tx > mcp[1]) return "N";
+                    if (tx > mcp[0]) return "T";
+                } else {
+                    if (tx < mcp[2]) return "M";
+                    if (tx < mcp[1]) return "N";
+                    if (tx < mcp[0]) return "T";
+                }
+            }
+            return "...";
+        }
+
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.85, minTrackingConfidence: 0.85 });
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 640, height: 480
+        });
+        camera.start();
+
+        function resize() {
+            canvasElement.width = canvasElement.clientWidth;
+            canvasElement.height = canvasElement.clientHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        clearBtn.onclick = () => { fullText = ""; textOutput.innerText = "_"; };
+        speakSentenceBtn.onclick = () => { if(fullText) speakText(fullText); };
+    </script>
+</body>
